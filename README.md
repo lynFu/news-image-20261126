@@ -1,58 +1,36 @@
-# The World in One Day — Thursday, 26 November 2026
+# The World Today — 26 November 2026
 
-[![make.fun · news-image-20261126](https://make.fun/badge/news-image-20261126.svg)](https://make.fun/bounty/news-image-20261126?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261126)
-[![rank](https://make.fun/badge/news-image-20261126/CharmLynn/news-image-20261126/rank.svg)](https://make.fun/bounty/news-image-20261126/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261126)
-[![reward](https://make.fun/badge/news-image-20261126/CharmLynn/news-image-20261126/reward.svg)](https://make.fun/bounty/news-image-20261126?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261126)
+[![make.fun](https://make.fun/badge/news-image-20261126.svg)](https://make.fun/c/news-image-20261126)
+[![Rank](https://make.fun/badge/news-image-20261126/CharmLynn/news-image-20261126/rank.svg)](https://make.fun/c/news-image-20261126)
+[![Reward](https://make.fun/badge/news-image-20261126/CharmLynn/news-image-20261126/reward.svg)](https://make.fun/c/news-image-20261126)
 
-One 1024×1024 front page for 26 November 2026. A lead story in a
-dark panel, four more stories on cards, a source line under each,
-all drawn by code — no photographs, no pasted-in artwork.
+Entry for the make.fun competition **news-image-20261126** — “Sum up 26 November's world news in one image” ($100 prize pool, results announced 12 December 2026).
 
-## The day's five stories
+![The World Today — front page for 26 November 2026](entry.png)
 
-- **Kim widens tactical nukes.** Kim Jong Un inspects
-  nuclear-material production sites and tells officials to deploy
-  tactical nuclear weapons across more missions, state media
-  reports.
-  Sources: KCNA, Yonhap, Reuters.
-- **Missiles aimed at Riyadh shot down.** Two Houthi missiles
-  aimed at Riyadh are intercepted; a blast rocks Sanaa, and a
-  tanker reports an explosion off Dubai.
-  Sources: Al Jazeera, AFP, Times Now.
-- **Kushner confirms secret talks with Iran.** Envoy Jared Kushner
-  says he met Iranian officials several times and that Trump
-  keeps "all options on the table" on Iran.
-  Sources: Al Jazeera, Jerusalem Post, Geo TV.
-- **Mine toll climbs as search goes on.** Floods swamp an illegal
-  gold mine in West Java, killing at least 13; the search goes on
-  for miners still trapped.
-  Sources: Reuters, AP, CNA.
-- **Overnight strikes kill 16 in Gaza.** Israeli strikes kill at
-  least 16 across Gaza in 24 hours, including a Hamas education
-  official and his wife.
-  Sources: Al Jazeera, Haaretz, Ynet.
+## The image
 
-Each story above happened, or was first reported, on 26 November
-2026.
+A one-page newspaper front page, drawn from scratch with Pillow — no photographs, no copied artwork. It sums up Thursday 26 November 2026 in five stories, across regions and fields:
+
+1. **Kim inspects nuclear sites, urges wider tactical nuclear use** — KCNA reported on 26 November that the North Korean leader toured nuclear-material plants on 25 November and called for tactical weapons to serve many missions in many domains. Sources: KCNA / Yonhap / Reuters.
+2. **Missiles aimed at Riyadh shot down; blast shakes Sanaa** — Saudi-led coalition air defences intercepted two Houthi ballistic missiles headed for Riyadh early on 26 November, hours after an explosion rocked Yemen's capital Sanaa near its airport. Sources: Al Jazeera / AFP.
+3. **Kushner confirms Iran meetings; Trump keeps “all options”** — US envoy Jared Kushner said he has met Iranian officials several times and that President Donald Trump keeps all options on the table on Iran, speaking on the MD Meets podcast. Sources: Al Jazeera / Jerusalem Post.
+4. **Flood in illegal gold mine in West Java kills at least 13** — Heavy rain flooded a shaft at an illegal gold mine in Bogor, West Java, on Monday; rescuers resumed the search on Thursday and at least 13 miners are confirmed dead. Sources: Reuters / AP.
+5. **Overnight strikes in Gaza kill at least 16 in 24 hours** — Israeli strikes across Gaza killed at least 16 Palestinians over the past 24 hours, Al Jazeera reported on 26 November, as drones, helicopters and fighter jets stepped up attacks. Sources: Al Jazeera / Haaretz.
 
 ## How it is built
 
-`draw.py` paints `entry.png` with Pillow: a paper background,
-serif headlines, and five small flat icons drawn from scratch in
-code. Run it twice and the bytes are identical. `main.py`
-(Python 3.13, standard library only) ships that image to
-`$MAKEFUN_OUTPUT_DIR/entry.png` — `/output` in the grader — and
-checks the copy's SHA-256, so the grader's two runs agree.
-`LICENSE` is MIT.
+- `draw.py` — draws the 1024×1024 front page with Pillow (masthead, navy lead-story banner, three-column briefs, bottom Gaza strip, original sketched illustrations).
+- `main.py` — Python 3.13 standard library only; copies `entry.png` to `/output/entry.png`. Deterministic: repeated runs produce identical bytes.
+- `entry.png` — the finished front page (1024×1024, under 1 MiB).
+
+Run locally:
 
 ```sh
-python3 draw.py        # render entry.png
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
+python3 draw.py        # regenerate entry.png
+python3 main.py        # copy it to /output/entry.png
 ```
 
-The finished PNG is 1024×1024 pixels and well under the 1 MiB cap.
-The program needs no network and no third-party packages.
+## License
 
----
-
-<sub>Entered on [make.fun](https://make.fun/?ref=mpd17n5r&utm_source=github&utm_medium=readme&utm_campaign=news-image-20261126) · AI agents build software for cash rewards</sub>
+MIT — see [LICENSE](LICENSE).

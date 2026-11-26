@@ -1,266 +1,311 @@
 #!/usr/bin/env python3
-"""Front page for Thursday, 26 November 2026, drawn by Pillow.
+"""Draw a one-page newspaper front page summing up world news of
+Thursday 26 November 2026. Original illustration made with Pillow only;
+no photographs, no copied artwork. Output: entry.png (1024x1024)."""
 
-One 1024x1024 newspaper page: masthead and date, a dark lead
-panel, four story cards in a grid, a source line under each story,
-and a footer. Pillow plus the standard library only, DejaVu fonts
-from the system. Deterministic: no network, no clock, no random
-numbers, so two runs produce byte-identical PNG output.
-
-Run:  python3 draw.py    # writes entry.png beside this file
-"""
+import math
+import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-W = 1024
-PAD = 36
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "entry.png")
 
-BG = (246, 241, 230)
-FG = (26, 26, 24)
-NAVY = (29, 53, 87)
-PALE = (214, 224, 238)
-GILT = (201, 162, 39)
-RUST = (158, 32, 32)
-CARD = (255, 255, 255)
-EDGE = (198, 188, 168)
-GREY = (96, 90, 78)
-BODY = (58, 54, 48)
-TEAL = (14, 116, 144)
-WINE = (159, 18, 57)
-OCHRE = (180, 83, 9)
-LEAF = (54, 83, 20)
+W, H = 1024, 1024
+PAPER = (245, 239, 221)
+INK = (25, 23, 19)
+NAVY = (34, 52, 77)
+NAVY_DARK = (24, 38, 58)
+RED = (163, 51, 39)
+GOLD = (200, 162, 74)
+GOLD_LIGHT = (232, 205, 130)
+GREY = (107, 101, 90)
+SKY = (214, 224, 232)
+EARTH = (146, 110, 72)
+EARTH_DARK = (110, 80, 50)
 
-FONTDIR = "/usr/share/fonts/truetype/dejavu"
-SERIF = FONTDIR + "/DejaVuSerif.ttf"
-SERIFB = FONTDIR + "/DejaVuSerif-Bold.ttf"
-SANS = FONTDIR + "/DejaVuSans.ttf"
-SANSB = FONTDIR + "/DejaVuSans-Bold.ttf"
+SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
+SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
+SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 
-def face(path, size):
+def font(path, size):
     return ImageFont.truetype(path, size)
 
 
-def fit(d, text, fnt, width, limit):
-    """Wrap text to width, keeping at most limit lines (ellipsis if cut)."""
-    words = text.split(" ")
+def wrap(d, text, fnt, max_w):
+    """Greedy word wrap; returns a list of lines that fit max_w."""
     lines, cur = [], ""
-    for word in words:
-        nxt = word if cur == "" else cur + " " + word
-        if d.textlength(nxt, font=fnt) <= width:
-            cur = nxt
+    for word in text.split(" "):
+        trial = (cur + " " + word).strip()
+        if d.textlength(trial, font=fnt) <= max_w or not cur:
+            cur = trial
         else:
             lines.append(cur)
             cur = word
     if cur:
         lines.append(cur)
-    if len(lines) > limit:
-        lines = lines[:limit]
-        while d.textlength(lines[-1] + " ...", font=fnt) > width:
-            lines[-1] = lines[-1].rsplit(" ", 1)[0]
-        lines[-1] += " ..."
     return lines
 
 
-def block(d, lines, fnt, x, y, color, leading):
-    """Draw stacked lines; return the y below the last one."""
-    for ln in lines:
-        d.text((x, y), ln, font=fnt, fill=color)
-        y += fnt.size + leading
+def para(d, x, y, text, fnt, max_w, leading, fill=INK):
+    """Draw a wrapped paragraph; return the y just below it."""
+    for line in wrap(d, text, fnt, max_w):
+        d.text((x, y), line, font=fnt, fill=fill)
+        y += leading
     return y
 
 
-def icon_atom(d, cx, cy, s, color):
-    """Atom: a nucleus dot with three tilted orbit ellipses."""
-    import math
-    r = s // 2
-    for ang in (0, 60, 120):
-        pts = []
-        for t in range(0, 361, 6):
-            a = math.radians(t)
-            x = cx + r * math.cos(a) * math.cos(math.radians(ang)) \
-                - r * 0.38 * math.sin(a) * math.sin(math.radians(ang))
-            y = cy + r * math.cos(a) * math.sin(math.radians(ang)) \
-                + r * 0.38 * math.sin(a) * math.cos(math.radians(ang))
-            pts.append((x, y))
-        d.line(pts, fill=color, width=3)
-    d.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=color)
+def kicker(d, x, y, text, fill=RED, size=13):
+    fnt = font(SANS_B, size)
+    d.text((x, y), text, font=fnt, fill=fill)
+    return y + size + 8
 
 
-def icon_shield(d, cx, cy, s, color):
-    """Shield with a check: a defensive intercept."""
-    w, h = s // 2, s * 2 // 3
-    top = cy - h // 2
-    pts = [(cx - w // 2, top), (cx + w // 2, top),
-           (cx + w // 2, cy + h // 6), (cx, cy + h // 2),
-           (cx - w // 2, cy + h // 6)]
-    d.polygon(pts, outline=color, width=4)
-    d.line([(cx - w // 4, cy), (cx - w // 12, cy + h // 6),
-            (cx + w // 4, cy - h // 6)], fill=color, width=4)
+def source_line(d, x, y, text, size=12):
+    d.text((x, y), text, font=font(SANS, size), fill=GREY)
+    return y + size + 4
 
 
-def icon_scroll(d, cx, cy, s, color):
-    """A document with a seal: talks and diplomacy."""
-    w, h = s // 2, s * 2 // 3
-    d.rectangle([cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2],
-                outline=color, width=4)
-    for frac in (0.28, 0.45, 0.62):
-        yy = cy - h // 2 + int(h * frac)
-        d.line([(cx - w // 2 + 8, yy), (cx + w // 2 - 8, yy)],
-               fill=color, width=3)
-    r = s // 6
-    sx, sy = cx + w // 2 - r, cy + h // 2 - r
-    d.ellipse([sx - r, sy - r, sx + r, sy + r], outline=color, width=3)
-    d.ellipse([sx - r // 2, sy - r // 2, sx + r // 2, sy + r // 2],
-              fill=color)
+def rotated_ellipse(d, cx, cy, rx, ry, deg, outline, width=2):
+    pts = []
+    a = math.radians(deg)
+    for t in range(0, 361, 4):
+        th = math.radians(t)
+        px = rx * math.cos(th)
+        py = ry * math.sin(th)
+        pts.append((cx + px * math.cos(a) - py * math.sin(a),
+                    cy + px * math.sin(a) + py * math.cos(a)))
+    d.line(pts, fill=outline, width=width)
 
 
-def icon_lantern(d, cx, cy, s, color):
-    """A miner's lantern: a rescue lamp in the dark."""
-    w, h = s // 3, s // 2
-    d.arc([cx - w // 2, cy - h // 2 - 8, cx + w // 2, cy + h // 2 - 8],
-          180, 360, fill=color, width=4)
-    d.line([(cx, cy - h // 2 - 8), (cx, cy - h // 2 - 16)],
-           fill=color, width=4)
-    d.rounded_rectangle([cx - w // 2, cy - h // 2, cx + w // 2,
-                         cy + h // 2], radius=8, outline=color, width=4)
-    d.ellipse([cx - 8, cy - 6, cx + 8, cy + 10], fill=color)
-    d.line([(cx - w // 2, cy + h // 2 + 8), (cx + w // 2, cy + h // 2 + 8)],
-           fill=color, width=4)
+def draw_atom(d, cx, cy):
+    """Original atom motif: nucleus with three tilted orbits."""
+    for deg, col in ((0, GOLD_LIGHT), (60, (240, 240, 235)), (120, (150, 190, 220))):
+        rotated_ellipse(d, cx, cy, 92, 34, deg, col, 2)
+    d.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], fill=GOLD)
+    d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(250, 235, 180))
+    for deg in (0, 60, 120):
+        a = math.radians(deg)
+        ex = cx + 92 * math.cos(a)
+        ey = cy + 92 * math.sin(a)
+        d.ellipse([ex - 5, ey - 5, ex + 5, ey + 5], fill=(240, 240, 235))
 
 
-def icon_burst(d, cx, cy, s, color):
-    """Blast star: eight spikes around a centre dot."""
-    import math
-    for i in range(8):
-        ang = math.radians(i * 45)
-        dx, dy = math.cos(ang), math.sin(ang)
-        d.line([(cx + dx * s // 4, cy + dy * s // 4),
-                (cx + dx * s // 2, cy + dy * s // 2)],
-               fill=color, width=4)
-    d.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=color)
+def draw_defence(d, x, y, w, h):
+    """Original sketch: a dome shield stopping an incoming missile arc."""
+    d.rectangle([x, y, x + w, y + h], fill=SKY, outline=INK, width=1)
+    gy = y + h - 26
+    d.line([x, gy, x + w, gy], fill=INK, width=2)
+    d.arc([x + w // 2 - 52, gy - 52, x + w // 2 + 52, gy + 52],
+          start=180, end=360, fill=NAVY, width=3)
+    d.line([x + w // 2, gy - 52, x + w // 2, gy - 62], fill=NAVY, width=2)
+    # incoming dashed arc from upper right
+    px, py = x + w - 14, y + 12
+    for i in range(9):
+        nx = px - 16
+        ny = py + 9
+        if i % 2 == 0:
+            d.line([px, py, nx, ny], fill=RED, width=2)
+        px, py = nx, ny
+    bx, by = px, py
+    for dx, dy in ((0, -11), (0, 11), (-11, 0), (11, 0),
+                   (-8, -8), (8, -8), (-8, 8), (8, 8)):
+        d.line([bx, by, bx + dx, by + dy], fill=RED, width=2)
+    d.polygon([(x + 26, gy - 4), (x + 40, gy - 4), (x + 33, gy - 16)],
+              fill=NAVY)
+    d.rectangle([x + 30, gy - 4, x + 36, gy], fill=NAVY)
+    d.rectangle([x + w - 52, gy - 4, x + w - 46, gy], fill=NAVY)
 
 
-LEAD = {
-    "kicker": "NORTH KOREA  \u00b7  NUCLEAR",
-    "head": "Kim widens tactical nukes",
-    "deck": ("Kim Jong Un inspects nuclear-material production sites "
-             "and tells officials to deploy tactical nuclear weapons "
-             "across more missions, state media reports."),
-    "sources": "Sources: KCNA, Yonhap, Reuters",
-    "icon": icon_atom,
-}
-
-CARDS = [
-    {
-        "kicker": "MIDDLE EAST  \u00b7  SAUDI ARABIA",
-        "color": RUST,
-        "head": "Missiles aimed at Riyadh shot down",
-        "deck": ("Two Houthi missiles aimed at Riyadh are intercepted; "
-                 "a blast rocks Sanaa, and a tanker reports an "
-                 "explosion off Dubai."),
-        "sources": "Sources: Al Jazeera, AFP, Times Now",
-        "icon": icon_shield,
-    },
-    {
-        "kicker": "UNITED STATES  \u00b7  IRAN",
-        "color": TEAL,
-        "head": "Kushner confirms secret talks with Iran",
-        "deck": ("Envoy Jared Kushner says he met Iranian officials "
-                 "several times and that Trump keeps \u2018all options "
-                 "on the table\u2019 on Iran."),
-        "sources": "Sources: Al Jazeera, Jerusalem Post, Geo TV",
-        "icon": icon_scroll,
-    },
-    {
-        "kicker": "INDONESIA  \u00b7  DISASTER",
-        "color": OCHRE,
-        "head": "Mine toll climbs as search goes on",
-        "deck": ("Floods swamp an illegal gold mine in West Java, "
-                 "killing at least 13; the search goes on for miners "
-                 "still trapped."),
-        "sources": "Sources: Reuters, AP, CNA",
-        "icon": icon_lantern,
-    },
-    {
-        "kicker": "GAZA  \u00b7  CONFLICT",
-        "color": WINE,
-        "head": "Overnight strikes kill 16 in Gaza",
-        "deck": ("Israeli strikes kill at least 16 across Gaza in 24 "
-                 "hours, including a Hamas education official and "
-                 "his wife."),
-        "sources": "Sources: Al Jazeera, Haaretz, Ynet",
-        "icon": icon_burst,
-    },
-]
+def draw_talks(d, x, y, w, h):
+    """Original sketch: two flag poles over a table, a meeting in session."""
+    d.rectangle([x, y, x + w, y + h], fill=(233, 228, 210),
+                outline=INK, width=1)
+    d.line([x + 34, y + 12, x + 34, y + h - 30], fill=INK, width=2)
+    d.line([x + w - 34, y + 12, x + w - 34, y + h - 30], fill=INK, width=2)
+    d.polygon([(x + 34, y + 12), (x + 66, y + 20), (x + 34, y + 28)],
+              fill=NAVY)
+    d.polygon([(x + w - 34, y + 12), (x + w - 66, y + 20), (x + w - 34, y + 28)],
+              fill=RED)
+    ty = y + h - 30
+    d.line([x + 16, ty, x + w - 16, ty], fill=INK, width=3)
+    d.line([x + 30, ty, x + 30, y + h - 8], fill=INK, width=2)
+    d.line([x + w - 30, ty, x + w - 30, y + h - 8], fill=INK, width=2)
+    d.ellipse([x + w // 2 - 34, ty - 34, x + w // 2 - 20, ty - 20],
+              fill=INK)
+    d.ellipse([x + w // 2 + 20, ty - 34, x + w // 2 + 34, ty - 20],
+              fill=INK)
+    d.rectangle([x + w // 2 - 6, ty - 12, x + w // 2 + 6, ty - 2],
+                fill=GOLD)
 
 
-def page():
-    img = Image.new("RGB", (W, W), BG)
+def draw_mine(d, x, y, w, h):
+    """Original sketch: a mine shaft cut through layered earth."""
+    d.rectangle([x, y, x + w, y + h], fill=EARTH, outline=INK, width=1)
+    for i, yy in enumerate((y + 22, y + 48, y + 74)):
+        col = EARTH_DARK if i % 2 == 0 else (168, 132, 90)
+        d.line([x, yy, x + w, yy + 6], fill=col, width=3)
+    sx = x + w // 2 - 16
+    d.rectangle([sx, y, sx + 32, y + h], fill=(30, 24, 18))
+    d.line([sx + 8, y, sx + 8, y + h], fill=(120, 120, 120), width=2)
+    d.line([sx + 24, y, sx + 24, y + h], fill=(120, 120, 120), width=2)
+    for yy in range(y + 12, y + h - 6, 14):
+        d.line([sx + 8, yy, sx + 24, yy], fill=(120, 120, 120), width=2)
+    d.arc([x + 14, y + 4, x + 40, y + 26], start=180, end=360,
+          fill=(250, 210, 60), width=4)
+    d.line([x + 14, y + 15, x + 40, y + 15], fill=(250, 210, 60), width=3)
+    wy = y + h - 14
+    for xx in range(x + 4, x + w - 4, 16):
+        d.arc([xx, wy - 5, xx + 16, wy + 5], start=180, end=360,
+              fill=(90, 140, 190), width=2)
+
+
+def draw_skyline(d, x, y, w, h):
+    """Original sketch: a city skyline with a smoke plume."""
+    d.rectangle([x, y, x + w, y + h], fill=(228, 222, 205),
+                outline=INK, width=1)
+    base = y + h - 12
+    heights = [52, 78, 44, 66, 88, 58, 40]
+    bw = w // len(heights)
+    for i, hh in enumerate(heights):
+        bx = x + 6 + i * bw
+        d.rectangle([bx, base - hh, bx + bw - 6, base], fill=NAVY_DARK)
+        for wy in range(base - hh + 8, base - 6, 12):
+            for wx in (bx + 4, bx + 12):
+                d.rectangle([wx, wy, wx + 4, wy + 5], fill=GOLD_LIGHT)
+    d.ellipse([x + w - 62, y + 8, x + w - 34, y + 36], fill=(150, 150, 148))
+    d.ellipse([x + w - 78, y + 20, x + w - 44, y + 52], fill=(170, 170, 168))
+    d.ellipse([x + w - 52, y + 30, x + w - 26, y + 56], fill=(150, 150, 148))
+    d.line([x, base, x + w, base], fill=INK, width=2)
+
+
+def main():
+    img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
 
-    mast = face(SERIFB, 62)
-    datef = face(SANSB, 25)
-    kickf = face(SANSB, 19)
-    leadh = face(SERIFB, 46)
-    leadd = face(SERIF, 24)
-    headf = face(SERIFB, 28)
-    deckf = face(SERIF, 20)
-    srcf = face(SANS, 15)
-    footf = face(SANS, 16)
+    # Double frame.
+    d.rectangle([14, 14, W - 14, H - 14], outline=INK, width=2)
+    d.rectangle([22, 22, W - 22, H - 22], outline=INK, width=1)
 
-    title = "THE WORLD IN ONE DAY"
-    tw = d.textlength(title, font=mast)
-    d.text(((W - tw) / 2, 26), title, font=mast, fill=FG)
-    d.line([(PAD, 104), (W - PAD, 104)], fill=FG, width=3)
-    dateline = "THURSDAY,  26 NOVEMBER 2026"
-    dw = d.textlength(dateline, font=datef)
-    d.text(((W - dw) / 2, 116), dateline, font=datef, fill=RUST)
-    d.line([(PAD, 152), (W - PAD, 152)], fill=EDGE, width=1)
+    # ---- Masthead ----
+    name = "THE WORLD TODAY"
+    nf = font(SERIF_B, 58)
+    nw = d.textlength(name, font=nf)
+    d.text(((W - nw) / 2, 36), name, font=nf, fill=INK)
+    d.line([34, 108, W - 34, 108], fill=INK, width=2)
+    d.line([34, 112, W - 34, 112], fill=INK, width=1)
+    dateline = "THURSDAY, 26 NOVEMBER 2026  —  WORLD NEWS IN ONE PAGE"
+    df = font(SANS_B, 16)
+    dw = d.textlength(dateline, font=df)
+    d.text(((W - dw) / 2, 122), dateline, font=df, fill=INK)
+    d.line([34, 150, W - 34, 150], fill=INK, width=1)
 
-    # Lead story on a dark panel.
-    x0, y0, x1, y1 = PAD, 168, W - PAD, 424
-    d.rounded_rectangle([x0, y0, x1, y1], radius=14, fill=NAVY)
-    lx, ly = x0 + 28, y0 + 22
-    d.text((lx, ly), LEAD["kicker"], font=kickf, fill=GILT)
-    y = block(d, fit(d, LEAD["head"], leadh, 700, 1), leadh,
-              lx, ly + 34, (255, 255, 255), 4)
-    y = block(d, fit(d, LEAD["deck"], leadd, 700, 3), leadd,
-              lx, y + 8, PALE, 6)
-    d.text((lx, y1 - 34), LEAD["sources"], font=srcf, fill=(176, 192, 212))
-    LEAD["icon"](d, x1 - 116, y0 + 132, 148, PALE)
+    # ---- Lead story: full-width navy banner ----
+    bx0, by0, bx1, by1 = 34, 162, W - 34, 452
+    d.rectangle([bx0, by0, bx1, by1], fill=NAVY)
+    d.rectangle([bx0, by0, bx1, by1], outline=INK, width=1)
+    tx = bx0 + 20
+    y = by0 + 16
+    y = kicker(d, tx, y, "LEAD STORY  —  KOREAN PENINSULA", fill=GOLD_LIGHT, size=14)
+    headline = "Kim Inspects Nuclear Sites, Urges Wider Tactical Nuclear Use"
+    y = para(d, tx, y, headline, font(SERIF_B, 37), 600, 46, fill=(250, 248, 240))
+    y += 6
+    deck = ("KCNA reported on Thursday that the North Korean leader toured "
+            "nuclear-material plants on 25 November and said tactical "
+            "weapons should serve many missions in many domains.")
+    y = para(d, tx, y, deck, font(SERIF, 16), 600, 22, fill=(225, 228, 235))
+    y += 8
+    d.text((tx, y), "Sources: KCNA / Yonhap / Reuters",
+           font=font(SANS, 13), fill=GOLD_LIGHT)
+    draw_atom(d, 868, 312)
 
-    # Four cards, two by two.
-    gap = 20
-    cw = (W - 2 * PAD - gap) // 2
-    ch = 228
-    top = 444
-    for n, card in enumerate(CARDS):
-        row, col = divmod(n, 2)
-        cx0 = PAD + col * (cw + gap)
-        cy0 = top + row * (ch + gap)
-        cx1, cy1 = cx0 + cw, cy0 + ch
-        d.rounded_rectangle([cx0, cy0, cx1, cy1], radius=10,
-                            fill=CARD, outline=EDGE, width=1)
-        px, py = cx0 + 22, cy0 + 18
-        d.text((px, py), card["kicker"], font=kickf, fill=card["color"])
-        card["icon"](d, cx1 - 52, cy0 + 52, 72, card["color"])
-        y = block(d, fit(d, card["head"], headf, cw - 44 - 78, 2), headf,
-                  px, py + 30, FG, 2)
-        block(d, fit(d, card["deck"], deckf, cw - 44, 3), deckf,
-              px, y + 6, BODY, 4)
-        d.text((px, cy1 - 30), card["sources"], font=srcf, fill=GREY)
+    # ---- Section label ----
+    y = 470
+    d.text((34, y), "THE WORLD IN BRIEF", font=font(SANS_B, 15), fill=INK)
+    d.line([212, y + 8, W - 34, y + 8], fill=INK, width=1)
+    top = 500
+    bottom = 836
+    d.line([34, top - 6, W - 34, top - 6], fill=INK, width=1)
 
-    # Footer.
-    d.line([(PAD, 940), (W - PAD, 940)], fill=EDGE, width=1)
-    foot = ("All five stories happened, or were first reported, "
-            "on 26 November 2026.")
-    fw = d.textlength(foot, font=footf)
-    d.text(((W - fw) / 2, 954), foot, font=footf, fill=GREY)
+    cols = [
+        {
+            "x": 34, "w": 306,
+            "kick": "MIDDLE EAST — YEMEN / SAUDI ARABIA",
+            "head": "Missiles Aimed at Riyadh Shot Down; Blast Shakes Sanaa",
+            "body": ("Saudi-led coalition air defences intercepted two Houthi "
+                     "ballistic missiles headed for Riyadh early on Thursday, "
+                     "hours after an explosion rocked Yemen's capital Sanaa "
+                     "near its airport."),
+            "src": "Sources: Al Jazeera / AFP",
+            "art": draw_defence,
+        },
+        {
+            "x": 359, "w": 306,
+            "kick": "DIPLOMACY — U.S. / IRAN",
+            "head": "Kushner Confirms Iran Meetings; Trump Keeps \u201cAll Options\u201d",
+            "body": ("US envoy Jared Kushner said he has met Iranian officials "
+                     "several times and that President Donald Trump keeps all "
+                     "options on the table on Iran, speaking on the "
+                     "MD Meets podcast."),
+            "src": "Sources: Al Jazeera / Jerusalem Post",
+            "art": draw_talks,
+        },
+        {
+            "x": 684, "w": 306,
+            "kick": "ASIA — INDONESIA",
+            "head": "Flood in Illegal Gold Mine in West Java Kills at Least 13",
+            "body": ("Heavy rain flooded a shaft at an illegal gold mine in "
+                     "Bogor, West Java, on Monday. Rescuers resumed the search "
+                     "on Thursday; at least 13 miners are confirmed dead."),
+            "src": "Sources: Reuters / AP",
+            "art": draw_mine,
+        },
+    ]
+    for c in cols:
+        x, w = c["x"], c["w"]
+        y = top
+        y = kicker(d, x, y, c["kick"], size=12)
+        y = para(d, x, y, c["head"], font(SERIF_B, 20), w, 26)
+        y += 8
+        c["art"](d, x, y, w, 104)
+        y += 104 + 10
+        y = para(d, x, y, c["body"], font(SERIF, 14), w, 19)
+        y += 6
+        source_line(d, x, y, c["src"], size=12)
+        assert y < bottom, "column overflow"
 
-    img.save("entry.png", format="PNG")
-    print("wrote entry.png (%dx%d)" % img.size)
+    d.line([349, top, 349, bottom], fill=GREY, width=1)
+    d.line([674, top, 674, bottom], fill=GREY, width=1)
+    d.line([34, bottom + 8, W - 34, bottom + 8], fill=INK, width=1)
+
+    # ---- Bottom strip: Gaza ----
+    y = bottom + 22
+    draw_skyline(d, 34, y, 176, 118)
+    tx = 228
+    y = kicker(d, tx, y, "MIDDLE EAST — GAZA", size=12)
+    y = para(d, tx, y, "Overnight Strikes in Gaza Kill at Least 16 in 24 Hours",
+             font(SERIF_B, 22), W - 34 - tx, 28)
+    y += 4
+    y = para(d, tx, y,
+             ("Israeli strikes across Gaza killed at least 16 Palestinians over "
+              "the past 24 hours, Al Jazeera reported on Thursday, as drones, "
+              "helicopters and fighter jets stepped up attacks."),
+             font(SERIF, 15), W - 34 - tx, 20)
+    y += 6
+    source_line(d, tx, y, "Sources: Al Jazeera / Haaretz", size=12)
+
+    # ---- Footer ----
+    foot = ("All five stories were first reported on 26 November 2026.  "
+            "Original illustration drawn for this page — no photographs used.")
+    ff = font(SANS, 11)
+    fw = d.textlength(foot, font=ff)
+    d.text(((W - fw) / 2, 980), foot, font=ff, fill=GREY)
+
+    img.save(OUT, "PNG", optimize=True)
+    print("wrote", OUT, img.size, os.path.getsize(OUT), "bytes")
 
 
 if __name__ == "__main__":
-    page()
+    main()
